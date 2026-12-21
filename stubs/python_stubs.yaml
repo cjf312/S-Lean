@@ -1,0 +1,161 @@
+# S-Lean fault stubs for Python.
+# A call that matches `match` is a white-box boundary crossing ("external invocation").
+# Each fault lists the exception class `exc` that must be caught (directly, via an
+# ancestor from exception_hierarchy, or by a bare except) for the fault to count as handled.
+language: python
+
+exception_hierarchy:
+  FileNotFoundError: [OSError]
+  PermissionError: [OSError]
+  IsADirectoryError: [OSError]
+  TimeoutError: [OSError]
+  ConnectionError: [OSError]
+  ConnectionRefusedError: [ConnectionError]
+  ConnectionResetError: [ConnectionError]
+  BlockingIOError: [OSError]
+  IOError: [Exception]
+  EnvironmentError: [Exception]
+  OSError: [Exception]
+  socket.timeout: [OSError]
+  socket.error: [OSError]
+  ValueError: [Exception]
+  UnicodeDecodeError: [ValueError]
+  json.JSONDecodeError: [ValueError]
+  JSONDecodeError: [ValueError]
+  KeyError: [LookupError]
+  LookupError: [Exception]
+  serial.SerialException: [OSError]
+  SerialException: [OSError]
+  SerialTimeoutException: [SerialException]
+  Exception: [BaseException]
+
+stubs:
+  - name: open
+    match: [open, io.open, builtins.open, codecs.open]
+    category: file_io
+    resource: file
+    faults:
+      - id: FileNotFoundError
+        exc: FileNotFoundError
+        zh: 文件或目录不存在
+      - id: PermissionError
+        exc: PermissionError
+        zh: 没有读写权限
+      - id: ENOSPC
+        exc: OSError
+        zh: 磁盘空间不足
+  - name: file.write
+    match: [file.write, file.writelines, file.flush]
+    category: file_io
+    faults:
+      - id: ENOSPC
+        exc: OSError
+        zh: 磁盘空间不足
+      - id: EIO
+        exc: OSError
+        zh: 磁盘读写错误
+  - name: file.read
+    match: [file.read, file.readline, file.readlines]
+    category: file_io
+    faults:
+      - id: EIO
+        exc: OSError
+        zh: 磁盘读写错误
+      - id: UnicodeDecodeError
+        exc: UnicodeDecodeError
+        zh: 文件编码无法识别
+  - name: json.load
+    match: [json.load, json.loads]
+    category: parse
+    faults:
+      - id: JSONDecodeError
+        exc: json.JSONDecodeError
+        zh: 文件内容格式错误
+  - name: json.dump
+    match: [json.dump]
+    category: file_io
+    faults:
+      - id: ENOSPC
+        exc: OSError
+        zh: 磁盘空间不足
+  - name: os.fs
+    match: [os.remove, os.unlink, os.rename, os.replace, os.makedirs, os.mkdir, os.rmdir, shutil.copy, shutil.copyfile, shutil.move, shutil.rmtree]
+    category: file_io
+    faults:
+      - id: FileNotFoundError
+        exc: FileNotFoundError
+        zh: 文件或目录不存在
+      - id: PermissionError
+        exc: PermissionError
+        zh: 没有读写权限
+  - name: pathlib.io
+    match: [Path.write_text, Path.write_bytes, Path.read_text, Path.read_bytes]
+    category: file_io
+    faults:
+      - id: FileNotFoundError
+        exc: FileNotFoundError
+        zh: 文件或目录不存在
+      - id: PermissionError
+        exc: PermissionError
+        zh: 没有读写权限
+  - name: numpy.io
+    match: [np.save, np.load, np.savetxt, np.loadtxt, numpy.save, numpy.load, numpy.savetxt, numpy.loadtxt, np.fromfile, np.ndarray.tofile]
+    category: file_io
+    faults:
+      - id: PermissionError
+        exc: PermissionError
+        zh: 没有读写权限
+      - id: ENOSPC
+        exc: OSError
+        zh: 磁盘空间不足
+  - name: image.io
+    match: [cv2.imwrite, cv2.imread, Image.open, PIL.Image.open, imageio.imwrite, imageio.imread]
+    category: file_io
+    faults:
+      - id: OSError
+        exc: OSError
+        zh: 图像文件读写失败
+  - name: socket
+    match: [socket.socket, socket.create_connection, sock.connect, sock.send, sock.sendall, sock.recv]
+    category: network
+    faults:
+      - id: Timeout
+        exc: socket.timeout
+        zh: 网络超时
+      - id: ConnectionRefused
+        exc: ConnectionRefusedError
+        zh: 网络连接被拒绝
+  - name: requests
+    match: [requests.get, requests.post, requests.put, urllib.request.urlopen]
+    category: network
+    faults:
+      - id: Timeout
+        exc: Exception
+        zh: 网络超时或连接失败
+  - name: serial
+    match: [serial.Serial, Serial, ser.write, ser.read, ser.readline]
+    category: device
+    faults:
+      - id: SerialException
+        exc: serial.SerialException
+        zh: 串口打开或通信失败
+      - id: Timeout
+        exc: SerialTimeoutException
+        zh: 串口通信超时
+  - name: visa
+    match: [pyvisa.ResourceManager, rm.open_resource, inst.query, inst.write, inst.read]
+    category: device
+    faults:
+      - id: VisaIOError
+        exc: Exception
+        zh: 仪器通信失败或超时
+  - name: subprocess
+    match: [subprocess.run, subprocess.Popen, subprocess.check_output, subprocess.check_call, os.system]
+    category: process
+    faults:
+      - id: CalledProcessError
+        exc: Exception
+        zh: 外部程序执行失败
+      - id: FileNotFoundError
+        exc: FileNotFoundError
+        zh: 外部程序不存在

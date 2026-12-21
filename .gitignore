@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+slean_output/
+
+.env
+.env.*
+.venv/
+build/
+dist/
+01_facts/
+01_ui_screenshots/
+02_slean_verified/
+03_natural_language/
+04_query_index/

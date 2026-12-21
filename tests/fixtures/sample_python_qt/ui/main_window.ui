@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>900</width><height>560</height></rect>
+  </property>
+  <property name="windowTitle">
+   <string>多通道图像采集系统</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <widget class="QPushButton" name="btnStartAcq">
+    <property name="geometry"><rect><x>20</x><y>20</y><width>110</width><height>32</height></rect></property>
+    <property name="text"><string>开始采集</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnStopAcq">
+    <property name="geometry"><rect><x>140</x><y>20</y><width>110</width><height>32</height></rect></property>
+    <property name="text"><string>停止采集</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnSave">
+    <property name="geometry"><rect><x>260</x><y>20</y><width>110</width><height>32</height></rect></property>
+    <property name="text"><string>保存图像</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnExport">
+    <property name="geometry"><rect><x>380</x><y>20</y><width>110</width><height>32</height></rect></property>
+    <property name="text"><string>导出报告</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnSettings">
+    <property name="geometry"><rect><x>500</x><y>20</y><width>110</width><height>32</height></rect></property>
+    <property name="text"><string>设置</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnAbout">
+    <property name="geometry"><rect><x>620</x><y>20</y><width>110</width><height>32</height></rect></property>
+    <property name="text"><string>关于</string></property>
+   </widget>
+   <widget class="QLabel" name="imageView">
+    <property name="geometry"><rect><x>20</x><y>70</y><width>860</width><height>390</height></rect></property>
+    <property name="text"><string>图像预览区</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnCh1Save">
+    <property name="geometry"><rect><x>20</x><y>480</y><width>200</width><height>32</height></rect></property>
+    <property name="text"><string>通道1保存</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnCh2Save">
+    <property name="geometry"><rect><x>240</x><y>480</y><width>200</width><height>32</height></rect></property>
+    <property name="text"><string>通道2保存</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnCh3Save">
+    <property name="geometry"><rect><x>460</x><y>480</y><width>200</width><height>32</height></rect></property>
+    <property name="text"><string>通道3保存</string></property>
+   </widget>
+   <widget class="QPushButton" name="btnCh4Save">
+    <property name="geometry"><rect><x>680</x><y>480</y><width>200</width><height>32</height></rect></property>
+    <property name="text"><string>通道4保存</string></property>
+   </widget>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

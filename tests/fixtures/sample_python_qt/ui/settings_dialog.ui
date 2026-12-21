@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SettingsDialog</class>
+ <widget class="QDialog" name="SettingsDialog">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>420</width><height>260</height></rect>
+  </property>
+  <property name="windowTitle">
+   <string>设置</string>
+  </property>
+  <widget class="QLabel" name="lblFormat">
+   <property name="geometry"><rect><x>20</x><y>30</y><width>100</width><height>28</height></rect></property>
+   <property name="text"><string>保存格式：</string></property>
+  </widget>
+  <widget class="QComboBox" name="comboFormat">
+   <property name="geometry"><rect><x>130</x><y>30</y><width>200</width><height>28</height></rect></property>
+  </widget>
+  <widget class="QLabel" name="lblTheme">
+   <property name="geometry"><rect><x>20</x><y>80</y><width>100</width><height>28</height></rect></property>
+   <property name="text"><string>界面主题：</string></property>
+  </widget>
+  <widget class="QComboBox" name="comboTheme">
+   <property name="geometry"><rect><x>130</x><y>80</y><width>200</width><height>28</height></rect></property>
+  </widget>
+  <widget class="QPushButton" name="btnLoadConfig">
+   <property name="geometry"><rect><x>20</x><y>140</y><width>150</width><height>32</height></rect></property>
+   <property name="text"><string>加载配置</string></property>
+  </widget>
+  <widget class="QPushButton" name="btnClose">
+   <property name="geometry"><rect><x>290</x><y>210</y><width>110</width><height>32</height></rect></property>
+   <property name="text"><string>关闭</string></property>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

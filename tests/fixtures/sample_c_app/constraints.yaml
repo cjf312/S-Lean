@@ -1,0 +1,4 @@
+# optional user constraints consumed by `slean verify` (budget_checker)
+constraints:
+  - "FRAME_BUF_SIZE >= FRAME_BYTES"
+  - "WRITER_PERIOD_MS > 0"

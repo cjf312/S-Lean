@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slean"
+version = "3.0.0"
+description = "S-Lean: deterministic static fact extraction, UI numbering, rule-based verification, linter-gated NL translation and offline query for C / Python / MATLAB projects"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+# Core runs on the Python standard library only. Everything below is optional
+# and every module degrades gracefully when the package is missing.
+dependencies = []
+
+[project.optional-dependencies]
+# Pillow  -> PNG screenshots / annotation (fallback: SVG wireframes)
+# PyYAML  -> stubs / constraints parsing (fallback: built-in YAML-subset parser)
+# z3      -> symbolic budget constraints with unknowns (fallback: built-in evaluator)
+# libclang-> C function boundaries (fallback: built-in pure-Python C parser)
+# pywinauto -> live Windows UIA capture (fallback: wireframe + manual guide)
+full = ["Pillow>=9", "PyYAML>=6", "z3-solver>=4.8", "libclang>=16"]
+image = ["Pillow>=9"]
+yaml = ["PyYAML>=6"]
+solver = ["z3-solver>=4.8"]
+clang = ["libclang>=16"]
+uia = ["pywinauto>=0.6"]
+test = ["PyQt6>=6", "pytest>=7", "Pillow>=9", "PyYAML>=6"]
+
+[project.scripts]
+slean = "slean.cli:main"
+
+[tool.setuptools]
+packages = [
+  "slean", "slean.extractors", "slean.ui_capture", "slean.verifier",
+  "slean.linter", "slean.query",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

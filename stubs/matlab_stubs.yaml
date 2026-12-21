@@ -1,0 +1,63 @@
+# S-Lean fault stubs for MATLAB (file / serial / VISA / network / image toolbox).
+# A fault is handled when the call sits inside a try block with a catch, or
+# (for check: fid) when the returned file id is tested (fid < 0, fid == -1, isempty).
+language: matlab
+
+resources:
+  - kind: file
+    open: [fopen]
+    close: [fclose]
+  - kind: device
+    open: [serialport, serial, visa, visadev, tcpclient, tcpip, udpport]
+    close: [delete, clear, fclose]
+
+blind_calls: [eval, evalin, evalc, feval, str2func, assignin, builtin, run, cellfun_str]
+
+stubs:
+  - name: fopen
+    match: [fopen]
+    category: file_io
+    check: fid
+    faults:
+      - id: INVALID_FID
+        zh: 文件打开失败（路径不存在或无权限）
+      - id: IO_ERROR
+        zh: 文件读写错误
+  - name: file_rw
+    match: [fprintf, fwrite, fread, fgetl, fgets, fscanf, textscan, fclose]
+    category: file_io
+    faults:
+      - id: IO_ERROR
+        zh: 文件读写错误（文件无效或磁盘已满）
+  - name: data_io
+    match: [load, save, readmatrix, writematrix, readtable, writetable, csvread, csvwrite, dlmwrite, xlsread, xlswrite, readcell, writecell, jsondecode]
+    category: file_io
+    faults:
+      - id: IO_ERROR
+        zh: 数据文件读写失败（不存在、格式错误或无权限）
+  - name: image_io
+    match: [imread, imwrite, VideoWriter, VideoReader]
+    category: file_io
+    faults:
+      - id: IO_ERROR
+        zh: 图像文件读写失败
+  - name: serial
+    match: [serialport, serial, writeline, readline, write, read, flush, configureTerminator]
+    category: device
+    faults:
+      - id: DEVICE_ERROR
+        zh: 串口不存在或被占用
+      - id: TIMEOUT
+        zh: 串口通信超时
+  - name: visa
+    match: [visa, visadev, writeread, query]
+    category: device
+    faults:
+      - id: VISA_ERROR
+        zh: 仪器连接或通信失败
+  - name: network
+    match: [tcpclient, tcpip, udpport, webread, webwrite, websave]
+    category: network
+    faults:
+      - id: TIMEOUT
+        zh: 网络超时或连接失败
