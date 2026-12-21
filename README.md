@@ -1,76 +1,126 @@
 # S-Lean V3
 
-**让程序负责排查，让 AI 负责讲清楚。**
+English · [简体中文](README.zh-CN.md)
 
-> **创意与设计**由项目发起人 [@cjf312](https://github.com/cjf312) 提出，包括项目理念、检测目标、功能分层和交互方式。
+**Let the program run the checks. Let AI explain the results.**
+
+> **Original idea and design**
+> [@cjf312](https://github.com/cjf312) conceived S-Lean and defined its analysis goals, two-level feature guide, and interface.
 >
-> **实现与文档**由 AI 完成，包括程序代码、测试、Skill 和本项目说明。项目发起人提出需求并指导迭代。
+> **Code and documentation**
+> AI wrote the project code, tests, Skill, and documentation, including this README, under the direction of [@cjf312](https://github.com/cjf312).
 
-*The project initiator [@cjf312](https://github.com/cjf312) conceived S-Lean and directed its design. AI produced the implementation, tests, Skill and documentation, including this README.*
+## Why S-Lean?
 
-## 为什么做 S-Lean
+If a user turns on **Auto-save**, will the application actually save an image? A checkbox tells you what the interface promises. To investigate what happens, you need to trace who reads that setting, whether acquisition leads to a file write, and what the user sees if the write fails.
 
-当用户问“勾选自动保存后，图片一定会写入磁盘吗？”时，按钮名称只说明设计意图。还需要检查设置是否被读取、采集流程是否触发写入，以及写入失败时用户能否得到提示。
+S-Lean puts that investigation into repeatable checks. The analyzer extracts evidence and reports findings and gaps locally, even without an AI model. An optional AI assistant then explains the results in everyday language. Changing the model leaves the underlying checks and findings unchanged.
 
-S-Lean 借鉴 Lean 将判断建立在明确前提和可检查证据上的思路，把这些问题拆成程序可以重复执行的检查。即使没有大模型，用户仍能获得事实、规则发现和分析盲区。换一个能力较弱的模型，检测依据也保持不变。
+The idea draws on Lean’s emphasis on explicit assumptions and checkable evidence. S-Lean is an independent static analysis project. It does not use the Lean theorem prover or produce formal proofs.
 
-这是一个独立的静态分析项目，未集成 Lean 证明器。通用的软件与硬件边界检查是长期目标。目前支持 Python、C 和 MATLAB 的部分语法及常见模式，实时截图面向 Python Qt 项目。
+## How it works
 
-## 核心设计
+1. **Extract facts.** S-Lean records entry points, state, calls, resources, and external dependencies in `facts.json`. For Python Qt applications, numbered controls connect source locations to screenshots of running windows.
+2. **Check behavior.** Rules flag potential interaction conflicts, thread contention, resource leaks, unhandled failures, and violations of declared limits. Each finding has an ID that links it to the available evidence.
+3. **Explain at two levels.** The optional [AI Skill](skills/SKILL.md) groups operations by what users want to accomplish, then explains what each action does. It lists alternative interpretations when evidence is ambiguous. The analyzer retains control of findings and status labels.
+4. **Look up a feature.** Search by goal, symptom, or ID. In the offline Qt report, click a blue ID to locate a control, or click the control in the screenshot to read its explanation.
 
-1. **整理事实。** 把入口、状态、调用关系、资源和外部依赖写入 `facts.json`。用真实窗口截图上的编号连接用户操作和源码位置。
-2. **程序核查。** 检查交互冲突、线程争用、数值预算、声明的设备边界及部分代码错误。报告保留证据、问题编号与覆盖缺口。
-3. **AI 转述。** [Skill](skills/SKILL.md) 将证据分成“我想完成什么”和“操作后会发生什么”两层。歧义单独列出，程序负责检查编号和风险披露。
-4. **自然语言反查。** 输入目标、现象或编号查找相关功能。点击编号可定位控件，点击截图也能返回操作说明。
+The current report interface, generated text, and Skill instructions are primarily in Chinese. This English guide covers installation, analysis, and interpretation.
 
-## 快速开始
+## Quick start
 
-在 Python 3.10 以上环境进入本目录。核心静态分析使用标准库。截图标注需要 Pillow。运行测试可用 `python -m pip install -e ".[test]"`。为避免同名包冲突，从本目录调用 `python -m slean`。
+Use Python 3.10 or later. Run these commands from a checkout so S-Lean can find its bundled dependency descriptions in `stubs/`. Core static analysis uses the Python standard library.
 
-## Qt 报告
-
-左侧按窗口切换，右侧按编号、使用目标与风险筛选。点击蓝色编号定位控件，点击截图返回对应说明。
-
-Qt 项目需在可信环境下使用 --live，或在 extract 后运行 capture-live，接着依次运行 capture-ui、verify、draft-nl 和 build-index。自定义驱动需捕获全部目标窗口。缺少真实控件坐标时拒绝发布首页。截图证明可见位置，不能证明设备工作正常。
-
-02_slean_verified/bug_report.json 的 checks 按规则列出相关记录数量与发现编号。no_evidence 表示缺少该类记录或不适用，no_findings 表示未报告问题，两者均不证明正确。首页底部的程序排查清单直接读取此数据。AI 只转述或归纳，不能增删规则发现。需求分解仅在另外提出时进行。
-
-## 分析自己的项目
-
-以下命令适用于非 Qt 项目。分析可信 Qt 项目时请在第一条命令后加上 `--live`，该选项会执行目标项目的代码。
-
-```powershell
-python -m slean run-all "D:\项目" --out "D:\分析结果"
-python -m slean query "D:\分析结果" "保存"
+```sh
+git clone https://github.com/cjf312/S-Lean.git
+cd S-Lean
+python -m slean --help
 ```
 
-每个版本使用独立输出目录。默认不启动目标。授权执行可信 Qt 项目时可加 --live，必要时用 --driver 指定打开子窗口的脚本。缺图清单在 01_ui_screenshots/manual_screenshot_guide.json。截图仅供定位，不能证明按钮生效。
+For a non-Qt project, replace the paths below with your source directory and a fresh output directory.
 
-将 [Skill](skills/SKILL.md) 和输出目录交给 AI。例如“请按 skills/SKILL.md 审阅 D:\分析结果，整理两层功能指南，核查风险，生成并反查首页”。本地程序不会自动调用云模型。未填写 catalog.json 时首页显示初步操作清单。
-
-1. 01_facts 存放 facts.json 和 ui_manifest.json。operations 记录 Python 二元表达式与索引摘要、部分 C 与 MATLAB 可疑表达式。原始证据可能含源码、常量和本机路径，分享前请复核。
-2. 02_slean_verified 存放 verified_features.json 和 bug_report.json。VERIFIED_OK 为兼容旧版的内部枚举，仅表示已运行规则未发现问题。全局问题不一定能定位到按钮。应同时查看 meta.coverage 和 blind_spots。
-3. 03_natural_language 下保留草稿。AI 将 catalog.draft.json 写成 catalog.json，并将 features_nl.draft.md 审阅为 features_nl.md。前者驱动页面两层内容，后者提供详细文字与检索补充。目标和操作为多对多关系。状态与关联问题取自程序，页面不接受 AI 覆盖。版本指纹、编号和术语检查不能保证语义正确，需逐项对照证据。
-4. 执行以下命令。校验失败时旧页面可能仍存在，应以本次退出码为准。
-
-```powershell
-python -m slean lint-nl "D:\分析结果"
-python -m slean build-index "D:\分析结果"
-python -m slean query "D:\分析结果" "M-03 会影响什么" --json
+```sh
+python -m slean run-all ../my-project --out ../my-report
+python -m slean query ../my-report "save"
 ```
 
-打开 03_natural_language/index.html。命令行和 04_query_index 面向技术审阅，保留源位置。网页面向普通用户，真实截图中的原有文字不会被自动抹除。
+Open `../my-report/03_natural_language/index.html` locally. The initial report works without AI. Use a separate output directory for each revision to avoid mixing results.
 
-## 预算与设备条件
+### Capture a Python Qt application
 
-原有约束继续使用 --constraints 指定 YAML。另可在目标根目录放置 slean_limits.json，每条条件填写 kind、value 和对应单位或网段。各行独立，可选 ports 数组关联已核对的编号，省略时属于项目级条件。数值范围含端点，min 默认 0，max 必填。带宽为十进制 MB/s，功率 W，脉宽 us，处理时间 ms/frame，吞吐 fps，线程数 workers。IP 检查仅判断地址格式与网段归属。值应来自规格或测量记录，注意区分需求和允许范围。没有数据时保持缺项。
+**Live capture executes the target's code.** Only run it on trusted applications in an environment where startup actions are safe. Install the target's dependencies, including its Qt binding, and Pillow for screenshot annotation.
 
-## 检测范围与限制
+```sh
+python -m pip install -e ".[image]"
+python -m slean run-all ../my-qt-app --out ../qt-report --live
+```
 
-保留 V2 的入口、配置、冲突、并发、故障桩、资源和预算规则。新增 R10 静态计算风险、R11 解析失败、R12 声明边界检查。Python 支持字面量除零、部分字面量索引越界和加法类型不匹配。C 和 MATLAB 使用有限的文本模式，未覆盖所有宏、字符串、矩阵语法和跨函数传值。其他语言仅提示部分常见后缀。调用深度、事件预算和递归截断记录在盲区。扫描的表达式可能不可达、被异常处理或具有重载语义。报告需要复现确认。
+Use `--driver path/to/driver.py` with `--live` if opening additional windows requires custom steps. A driver must capture all required windows. S-Lean refuses to build the Qt report if an identified UI entry lacks a real screenshot location. Check `01_ui_screenshots/manual_screenshot_guide.json` for missing windows. Startup and background tasks appear separately.
 
-本版本未实现通用形式化证明、动态压测、实机电气测量或自动判断任意算法是否符合需求。运行 `python -m pytest -q` 验证回归样例。
+For static analysis without launching the application, run `extract` and `verify` separately.
 
-## 开源许可
+```sh
+python -m slean extract ../my-qt-app --out ../static-report
+python -m slean verify ../static-report
+```
 
-[MIT License](LICENSE)
+## Read the evidence
+
+| Output directory | What to inspect |
+| --- | --- |
+| `01_facts/` | `facts.json` contains extracted facts, selected expressions, coverage, and blind spots. `ui_manifest.json` maps controls to screens. |
+| `02_slean_verified/` | `verified_features.json` lists operations and their status. `bug_report.json` includes findings, source locations, and the per-rule checklist. |
+| `03_natural_language/` | Drafts, the optional two-level guide, and the offline HTML report. |
+| `04_query_index/` | The local search index used by the CLI. |
+
+Read `meta.coverage` and `blind_spots` alongside the findings. A file can parse successfully even when the analyzer reaches only some of its functions. Check project-wide findings too, since some have no associated button.
+
+- `no_evidence` means the rule had no relevant records or may not apply.
+- `no_findings` means the rule reported no issue for the records it received.
+- `VERIFIED_OK` is a legacy label for an operation with no issue flagged by the applicable checks. It does not establish correctness.
+
+Review outputs before sharing them. They may contain source fragments, constants, local paths, or text visible in screenshots.
+
+## Optional AI workflow
+
+Give an assistant the [Skill](skills/SKILL.md) and the output directory. The CLI does not automatically contact a cloud model. Ask the assistant to review the evidence, prepare the two-level feature guide, retain every reported risk, and identify uncertainties.
+
+The assistant fills in `catalog.json` from `catalog.draft.json` and reviews `features_nl.draft.md` to produce `features_nl.md`. A goal may involve several operations, and one operation may serve several goals. Validate the result, rebuild the report, and query a real ID from your project.
+
+```sh
+python -m slean lint-nl ../qt-report
+python -m slean build-index ../qt-report
+python -m slean query ../qt-report "M-03" --json
+```
+
+Check each command's exit status. A failed rebuild can leave an older page on disk. Validation checks IDs, revision fingerprints, and disclosure rules. Review the wording against the evidence for accuracy.
+
+## Resource and device limits
+
+Supply a YAML budget file with `--constraints` or place `slean_limits.json` in the target root. For example, the following declarations describe a bandwidth demand above the stated limit and an address inside the specified subnet.
+
+```json
+[
+  {"kind": "bandwidth", "unit": "MB/s", "value": 120, "max": 100},
+  {"kind": "ip", "value": "192.168.1.20", "network": "192.168.1.0/24"}
+]
+```
+
+Numeric ranges include both endpoints. `min` defaults to zero and `max` is required. Supported pairs are `power` (W), `pulse` (us), `bandwidth` (decimal MB/s), `throughput` (fps), `compute` (ms/frame), and `threads` (workers). An optional `ports` array associates a condition with known operation IDs. Otherwise the condition applies to the project.
+
+Use values from specifications or measurements. Omit unknown values. IP checks cover address syntax and subnet membership only. S-Lean does not measure electrical signals, test connectivity, or stress-test devices.
+
+## Scope and tests
+
+S-Lean supports selected Python, C, and MATLAB constructs. Python checks include literal zero divisors, certain out-of-range indexes, and incompatible additions. The supplementary C and MATLAB checks use limited text patterns. Macros, dynamic dispatch, overloaded operators, unreachable branches, and exception handling can produce missed issues or false positives. Reproduce findings before treating them as confirmed defects.
+
+Run the regression suite from the repository root.
+
+```sh
+python -m pip install -e ".[test]"
+python -m pytest -q
+```
+
+## License
+
+[MIT](LICENSE)
