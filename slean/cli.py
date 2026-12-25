@@ -4,6 +4,7 @@
   slean capture-ui  <output_dir>                      step 1: annotate live screenshots with IDs
   slean capture-live <output_dir> <target> [--driver FILE] [--screen M#1]  step 1: run the app and capture real windows
   slean verify      <output_dir> [--constraints FILE] step 2: verified_features.json + bug_report.json
+  slean dynamic     <output_dir> <target> [--driver FILE] [--no-pytest] [--no-ui]  step 2b (V4): dynamic UI & pytest probe
   slean draft-nl    <output_dir>                      step 3 helper: linter-clean baseline features_nl.draft.md
   slean lint-nl     <output_dir> [--file FILE] [--json]   step 3 hard gate (exit 1 on any violation)
   slean build-index <output_dir>                      step 4: 04_query_index/index.json + index.html
@@ -84,6 +85,26 @@ def cmd_verify(a) -> int:
     for b in report["bugs"]:
         print(f"  {b['bug_id']} {b['severity']:6s} {b['category']:22s} {','.join(b['port_ids']) or '(global)'}  {b['title'][:120]}")
     return 0
+
+
+def cmd_dynamic(a) -> int:
+    from slean.dynamic import run_dynamic
+
+    report = run_dynamic(
+        a.output_dir,
+        a.target,
+        driver=a.driver,
+        with_pytest=not a.no_pytest,
+        with_ui=not a.no_ui,
+        pytest_timeout=a.timeout,
+    )
+    s = report["summary"]
+    print(f"[dynamic] code_defects={s['code_defects']} env_missing={s['env_missing']} "
+          f"pytest={s['pytest_passed']}P/{s['pytest_failed']}F "
+          f"ui_widgets={s['ui_widgets_discovered']} tabs={s['ui_tabs_switched']} "
+          f"clicked={s['ui_buttons_clicked']} exc={s['ui_exceptions']} qt_warn={s['qt_warnings']}")
+    print(f"[dynamic] -> {out_path(a.output_dir, 'dynamic')}")
+    return 0 if s["code_defects"] == 0 else 1
 
 
 def cmd_draft(a) -> int:
@@ -170,6 +191,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("output_dir")
     s.add_argument("--constraints", help="constraints.yaml with budget inequalities")
     s.set_defaults(func=cmd_verify)
+    s = sub.add_parser("dynamic", help="step 2b (V4): dynamic pytest + safe Qt UI probe")
+    s.add_argument("output_dir")
+    s.add_argument("target")
+    s.add_argument("--driver", help="Python driver file whose drive(ctx) opens the windows")
+    s.add_argument("--no-pytest", action="store_true", help="skip running target pytest suite")
+    s.add_argument("--no-ui", action="store_true", help="skip Qt dynamic UI probing")
+    s.add_argument("--timeout", type=int, default=180, help="pytest timeout in seconds")
+    s.set_defaults(func=cmd_dynamic)
     s = sub.add_parser("draft-nl", help="step 3 helper: generate a linter-clean baseline features_nl.draft.md")
     s.add_argument("output_dir")
     s.add_argument("--init-final", action="store_true", help="also copy the draft to features_nl.md if it does not exist")

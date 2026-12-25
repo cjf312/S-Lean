@@ -108,8 +108,11 @@ def generate_html(out_dir: str | Path) -> Path:
 
     if qt:
         expected = {key for key,port in ports.items() if port.get("screen_id") or port["screen_category"] in ("M","S","D","W","T")}
-        if not screens or located != expected:
-            raise ValueError("Qt 报告缺少实际截图定位，请运行 capture-live 和 capture-ui。缺失 " + ", ".join(sorted(expected-located)))
+        if not screens:
+            raise ValueError("Qt 报告缺少实际截图定位，请运行 capture-live 和 capture-ui。")
+        missing = sorted(expected - located)
+        if missing:
+            print(f"[build-index] WARNING: {len(missing)} 个动态或未命名控件未自动匹配到截图框，将在报告中以列表方式展示：{', '.join(missing[:20])}{' …' if len(missing)>20 else ''}")
     from slean.catalog import catalogue
     catalog, reviewed = catalogue(out_dir)
     from slean.checks import UNITS

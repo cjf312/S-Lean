@@ -1,8 +1,19 @@
-# S-Lean V3
+# S-Lean V4
 
 [English](README.md) · 简体中文
 
 **让程序负责排查，让 AI 负责讲清楚。**
+
+## V4 新增内容
+
+- **动态测试引擎（`python -m slean dynamic <OUT> <TARGET>`）**：在隔离环境（临时目录 + Qt 无头渲染）下自动运行目标项目 `pytest`（若存在 `tests/`）并安全探索真实可见 Qt 控件（切换标签页、安全点击非危险控件、拦截模态弹窗并返回与 Qt 一致的返回值），捕获未处理异常与 Qt 警告，输出 `02_slean_verified/dynamic_report.json`，并自动区分 **`code_defect`**（代码/UI 缺陷）与 **`env_missing`**（当前环境缺硬件/外部依赖）。
+- **运行时动态控件自动编号**：`capture-live` 自动枚举真实可见且静态未覆盖的交互控件（含循环创建、无 `objectName` 按钮），`capture-ui` 幂等地注册为 `UI-01`… 并绘制蓝框标注写入 `index.html` 可点击坐标。
+- **默认降噪**：静态扫描与 `capture-live` 默认跳过 `vendor/`、`third_party/`、`build/`、`dist/`、`slean_report/`。
+- **零漏报误报根除**：
+  - R1：解析 lambda 默认参数绑定（如 `lambda _, fn=target: fn()`）与函数局部变量/循环变量；
+  - R2：`loaded_attrs` 与状态读取同时识别常量字符串 `getattr(self, "attr", ...)`；
+  - R6：不再将 `try/except: pass; raise ...`、布尔校验函数 `except ...: return True/False`、`except UnicodeDecodeError: continue` 编码探测循环误报为 `silent_except`。
+- **Skill 强化**：强制要求所有输出留存在目标项目目录内（同名追加时间戳、禁止写入 `%TEMP%` 后删除、禁止输出未指定文件），`03_natural_language/index.html` 为必填主交付物，Qt 项目需主动申请 `--live` 授权，且功能说明必须面向用户、避免机械翻译。
 
 > **创意与设计**由项目发起人 [@cjf312](https://github.com/cjf312) 提出，包括项目理念、检测目标、功能分层和交互方式。
 >

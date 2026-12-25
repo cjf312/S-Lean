@@ -20,6 +20,7 @@ LAYOUT = {
     "guide": "01_ui_screenshots/manual_screenshot_guide.json",
     "verified": "02_slean_verified/verified_features.json",
     "bugs": "02_slean_verified/bug_report.json",
+    "dynamic": "02_slean_verified/dynamic_report.json",
     "nl": "03_natural_language/features_nl.md",
     "nl_draft": "03_natural_language/features_nl.draft.md",
     "html": "03_natural_language/index.html",
@@ -228,7 +229,7 @@ CJK_FONT_CANDIDATES = [
 ]
 
 IGNORED_DIRS = {".git", ".svn", "__pycache__", ".venv", "venv", "env", "node_modules", "build", "dist",
-                ".idea", ".vscode", "slean_output", ".pytest_cache", ".mypy_cache"}
+                "vendor", "third_party", "slean_report", ".idea", ".vscode", "slean_output", ".pytest_cache", ".mypy_cache"}
 
 
 EXTRA_EXCLUDES: list[Path] = []  # set by extract_project from --exclude

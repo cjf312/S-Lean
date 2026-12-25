@@ -198,12 +198,21 @@ def _handler_names(h: ast.ExceptHandler) -> list[str]:
     return out or ["*"]
 
 
-def _silent_body(body: list[ast.stmt]) -> bool:
+def _silent_body(body: list[ast.stmt], handler_names: list[str] | None = None) -> bool:
+    # Encoding fallback loops (`except UnicodeDecodeError: continue`) are deliberate
+    # multi-encoding probes, not swallowed errors.
+    if handler_names == ["UnicodeDecodeError"] and len(body) == 1 and isinstance(body[0], ast.Continue):
+        return False
     for s in body:
         if isinstance(s, ast.Pass) or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)) or isinstance(s, ast.Continue):
             continue
-        if isinstance(s, ast.Return) and (s.value is None or isinstance(s.value, ast.Constant)):
-            continue
+        if isinstance(s, ast.Return):
+            # Explicit boolean predicate return (e.g. `except ValueError: return False`)
+            # is an intentional contract, not a silently swallowed error.
+            if isinstance(s.value, ast.Constant) and isinstance(s.value.value, bool):
+                return False
+            if s.value is None or isinstance(s.value, ast.Constant):
+                continue
         return False
     return True
 
@@ -279,6 +288,9 @@ class PyProject:
             for n in ast.walk(mi.tree):
                 if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load):
                     self.loaded_attrs.add(n.attr)
+                elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr"
+                      and len(n.args) >= 2 and isinstance(n.args[1], ast.Constant) and isinstance(n.args[1].value, str)):
+                    self.loaded_attrs.add(n.args[1].value)
         for mi in self.modules.values():
             for cname, cnode in mi.classes.items():
                 self._class_prepass(mi, cname, cnode)
@@ -612,6 +624,7 @@ class FuncWalker:
         self.escaped: set[str] = set()
         self.local_imports: dict[str, str] = {}
         self.local_widgets: dict[str, str] = {}
+        self.local_vars: set[str] = set()
 
     # -------------------------------------------------------------- utils
 
@@ -641,9 +654,18 @@ class FuncWalker:
         self.f["events"].append(e)
 
     def declare_globals(self, node: ast.FunctionDef) -> None:
+        args = node.args
+        for a in (args.posonlyargs + args.args + args.kwonlyargs):
+            self.local_vars.add(a.arg)
+        if args.vararg:
+            self.local_vars.add(args.vararg.arg)
+        if args.kwarg:
+            self.local_vars.add(args.kwarg.arg)
         for n in ast.walk(node):
             if isinstance(n, ast.Global):
                 self.global_decl |= set(n.names)
+            elif isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+                self.local_vars.add(n.id)
 
     def state_name_self(self, attr: str) -> str | None:
         if not self.cq:
@@ -687,8 +709,11 @@ class FuncWalker:
 
     # -------------------------------------------------------------- statements
     def block(self, stmts: list[ast.stmt]) -> None:
-        for s in stmts:
+        for i, s in enumerate(stmts):
+            next_is_raise = (i + 1 < len(stmts) and isinstance(stmts[i + 1], ast.Raise))
+            self._try_followed_by_raise = next_is_raise
             self.stmt(s)
+        self._try_followed_by_raise = False
 
     def stmt(self, s: ast.stmt) -> None:
         if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -756,6 +781,8 @@ class FuncWalker:
                 self.ev("unlock", s.end_lineno or s.lineno, name=lk)
             return
         if isinstance(s, ast.Try) or s.__class__.__name__ == "TryStar":
+            followed_by_raise = getattr(self, "_try_followed_by_raise", False)
+            self._try_followed_by_raise = False
             names = []
             for h in s.handlers:
                 names.extend(_handler_names(h))
@@ -763,11 +790,12 @@ class FuncWalker:
             self.block(s.body)
             self.handlers.pop()
             for h in s.handlers:
-                if _silent_body(h.body):
+                hnames = _handler_names(h)
+                if not followed_by_raise and _silent_body(h.body, hnames):
                     self.f["branches"].append({"kind": "silent_except", "line": h.lineno,
-                                               "detail": "except " + ",".join(_handler_names(h)) + ": <silently ignored>"})
+                                               "detail": "except " + ",".join(hnames) + ": <silently ignored>"})
                 else:
-                    self.f["branches"].append({"kind": "error_handling", "line": h.lineno, "detail": "except " + ",".join(_handler_names(h))})
+                    self.f["branches"].append({"kind": "error_handling", "line": h.lineno, "detail": "except " + ",".join(hnames)})
                 self.block(h.body)
             self.block(s.orelse)
             self.block(s.finalbody)
@@ -856,9 +884,28 @@ class FuncWalker:
     def resolve_callable(self, node: ast.AST) -> tuple[str | None, str | None, str | None]:
         """-> (qualified project function, unresolved_name, framework_slot)."""
         if isinstance(node, ast.Lambda):
+            # Map lambda parameter names to their default expressions so patterns like
+            # `lambda _, fn=self.handler: fn()` resolve the real target while still
+            # catching `lambda _, fn=self.missing: fn()` and `lambda: missing()`.
+            param_names = {a.arg for a in (node.args.posonlyargs + node.args.args + node.args.kwonlyargs)}
+            default_map: dict[str, ast.AST] = {}
+            pos_args = node.args.posonlyargs + node.args.args
+            if node.args.defaults:
+                for a, dv in zip(pos_args[-len(node.args.defaults):], node.args.defaults):
+                    default_map[a.arg] = dv
+            for a, dv in zip(node.args.kwonlyargs, node.args.kw_defaults):
+                if dv is not None:
+                    default_map[a.arg] = dv
             for n in ast.walk(node.body):
                 if isinstance(n, ast.Call):
-                    r = self.resolve_callable(n.func)
+                    target = n.func
+                    if isinstance(target, ast.Name) and target.id in param_names:
+                        if target.id in default_map:
+                            r = self.resolve_callable(default_map[target.id])
+                            if r[0] or r[1] or r[2]:
+                                return r
+                        return None, None, "lambda-param"
+                    r = self.resolve_callable(target)
                     if r[0] or r[1] or r[2]:
                         return r
             return None, None, "lambda"
@@ -900,6 +947,8 @@ class FuncWalker:
                 return r, None, None
             if hasattr(builtins, node.id):
                 return None, None, f"builtin:{node.id}"
+            if node.id in self.local_vars:
+                return None, None, f"local:{node.id}"
             return None, node.id, None
         return None, None, None
 
@@ -1069,8 +1118,13 @@ class FuncWalker:
         # blind spots
         if d in ("eval", "exec", "compile"):
             self.ev("blind", line, kind="dynamic_eval", symbol=d, reason=f"{d}() executes code built at runtime")
-        elif d == "getattr" and len(node.args) >= 2 and not isinstance(node.args[1], ast.Constant):
-            self.ev("blind", line, kind="reflection", symbol="getattr", reason="getattr() with a runtime attribute name (dynamic dispatch)")
+        elif d == "getattr" and len(node.args) >= 2:
+            if not isinstance(node.args[1], ast.Constant):
+                self.ev("blind", line, kind="reflection", symbol="getattr", reason="getattr() with a runtime attribute name (dynamic dispatch)")
+            elif isinstance(node.args[1].value, str) and _is_self(node.args[0]):
+                sn = self.state_name_self(node.args[1].value)
+                if sn:
+                    self.ev("read", line, name=sn, in_test=False)
         elif d in ("importlib.import_module", "__import__") and node.args and not isinstance(node.args[0], ast.Constant):
             self.ev("blind", line, kind="dynamic_import", symbol=d, reason="module imported by a runtime-computed name")
         # locks

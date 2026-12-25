@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "slean"
-version = "3.0.0"
+version = "4.0.0"
 description = "S-Lean: deterministic static fact extraction, UI numbering, rule-based verification, linter-gated NL translation and offline query for C / Python / MATLAB projects"
 readme = "README.md"
 requires-python = ">=3.10"

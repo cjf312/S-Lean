@@ -1,8 +1,19 @@
-# S-Lean V3
+# S-Lean V4
 
 English · [简体中文](README.zh-CN.md)
 
 **Let the program run the checks. Let AI explain the results.**
+
+## What's New in V4
+
+- **Dynamic verification engine (`python -m slean dynamic <OUT> <TARGET>`)**: Runs target `pytest` suites (when `tests/` exists) and performs safe headless Qt UI probing in an isolated environment—switching tabs, clicking non-destructive controls with Qt-faithful modal dialog stubs, capturing uncaught exceptions and Qt warnings, writing `02_slean_verified/dynamic_report.json`, and separating real **`code_defect`** issues from expected **`env_missing`** hardware/offline dependencies.
+- **Runtime dynamic widget numbering**: `capture-live` enumerates real visible interactive widgets missed by static extraction (e.g., loop-generated or unnamed controls), and `capture-ui` idempotently registers them as `UI-01`… with real blue-box annotations and clickable coordinates in `index.html`.
+- **Cleaner defaults**: Excludes `vendor/`, `third_party/`, `build/`, `dist/`, and `slean_report/` from static scans and live class lookup.
+- **Sound false-positive fixes (no real bugs suppressed)**:
+  - R1: Resolves lambda default-parameter bindings (`lambda _, fn=target: fn()`) and tracks local/loop variable bindings while still flagging missing targets;
+  - R2: Tracks literal-string `getattr(self, "attr", ...)` as reads;
+  - R6: Stops flagging `try/except: pass; raise ...`, boolean validator returns (`except ...: return True/False`), and `except UnicodeDecodeError: continue` loops as `silent_except`.
+- **Stricter Skill contract**: Requires persistent output strictly inside the target project directory (timestamped on collision, no ad-hoc extra files, no temp-only checks), treats `03_natural_language/index.html` as a mandatory primary deliverable, requires proactive `--live` authorization for Qt apps, and mandates domain-grounded user-facing explanations.
 
 > **Original idea and design**
 > [@cjf312](https://github.com/cjf312) conceived S-Lean and defined its analysis goals, two-level feature guide, and interface.

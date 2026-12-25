@@ -47,6 +47,22 @@ def capture(out_dir: str | Path) -> dict:
              "display_available": display_available(), "real_screenshot_dir": str(real_dir),
              "screens": []}
 
+    # Strip previously synthesized live_discovered ports so capture-ui is 100% idempotent.
+    disc_ids = {p["port_id"] for p in facts["ports"] if p.get("live_discovered")}
+    if disc_ids:
+        facts["ports"] = [p for p in facts["ports"] if not p.get("live_discovered")]
+        manifest["controls"] = [c for c in manifest["controls"] if c.get("port_id") not in disc_ids]
+        for s in manifest["screens"]:
+            s["port_ids"] = [pid for pid in s["port_ids"] if pid not in disc_ids]
+            if isinstance(s.get("located_controls"), dict):
+                s["located_controls"] = {k: v for k, v in s["located_controls"].items() if k not in disc_ids}
+        ports = {p["port_id"]: p for p in facts["ports"]}
+
+    next_ui_num = 1
+    existing_ids = set(ports.keys())
+    while f"UI-{next_ui_num:02d}" in existing_ids:
+        next_ui_num += 1
+
     for s in manifest["screens"]:
         items = []
         for pid in s["port_ids"]:
@@ -85,6 +101,61 @@ def capture(out_dir: str | Path) -> dict:
                     it["bbox"] = g[it["object_name"]]
         s["located_controls"] = {it["port_id"]: g[it["object_name"]] for it in items
                                  if it["object_name"] and it["object_name"] in g}
+        # Register runtime-discovered visible controls (loops/dynamic/unnamed widgets)
+        # so main windows and panels get real blue-box numbers in the annotated PNG & index.html.
+        existing_rects = {tuple(r) for r in s["located_controls"].values() if isinstance(r, list) and len(r) == 4}
+        for d in g.get("_discovered", []):
+            rect = d.get("rect")
+            if not (isinstance(rect, list) and len(rect) == 4 and rect[2] > 0 and rect[3] > 0):
+                continue
+            if tuple(rect) in existing_rects:
+                continue
+            existing_rects.add(tuple(rect))
+            pid = f"UI-{next_ui_num:02d}"
+            while pid in existing_ids:
+                next_ui_num += 1
+                pid = f"UI-{next_ui_num:02d}"
+            next_ui_num += 1
+            existing_ids.add(pid)
+            label = (d.get("label") or d.get("object_name") or d.get("class") or "控件").strip()[:48]
+            obj_name = f"live::{d.get('object_name') or pid}"
+            src_span = s.get("source_span") or {"file": "", "start_line": 1, "end_line": 1}
+            port_rec = {
+                "port_id": pid,
+                "label": label,
+                "screen_category": s["category"],
+                "screen_id": s["screen_id"],
+                "entry_symbol": f"{s.get('object_name', 'Window')}.{obj_name}",
+                "status": "bound",
+                "visual_anchor": {
+                    "object_name": obj_name,
+                    "widget_class": d.get("class", "QWidget"),
+                    "text": label,
+                    "label": label,
+                    "bbox": rect,
+                },
+                "source_span": src_span,
+                "live_discovered": True,
+            }
+            facts["ports"].append(port_rec)
+            ports[pid] = port_rec
+            s["port_ids"].append(pid)
+            s["located_controls"][pid] = rect
+            manifest["controls"].append({
+                "port_id": pid,
+                "screen_id": s["screen_id"],
+                "kind": d.get("kind", "button"),
+                "label": label,
+                "object_name": obj_name,
+                "status": "bound",
+            })
+            items.append({
+                "port_id": pid,
+                "bbox": rect,
+                "text": label,
+                "object_name": obj_name,
+                "status": "bound",
+            })
         for it in items:
             it["bbox"] = s["located_controls"].get(it["port_id"])
         dest = out_dir / s["screenshot"]

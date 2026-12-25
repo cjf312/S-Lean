@@ -291,6 +291,73 @@ class LiveRunner:
         except TypeError:
             raise
 
+    def _discover_widgets(self, win, existing_rects: list[list[int]]) -> list[dict]:
+        """Enumerate all real visible interactive Qt widgets not yet matched statically."""
+        QtCore, QtGui, QtWidgets = _qt()
+        found: list[dict] = []
+        seen_rects: list[list[int]] = [list(r) for r in existing_rects if len(r) == 4]
+        win_w = int(QtWidgets.QWidget.width(win))
+        win_h = int(QtWidgets.QWidget.height(win))
+
+        def _overlaps(r):
+            x, y, w, h = r
+            cx, cy = x + w / 2.0, y + h / 2.0
+            for ex, ey, ew, eh in seen_rects:
+                if ex <= cx <= ex + ew and ey <= cy <= ey + eh:
+                    return True
+            return False
+
+        candidates = (
+            win.findChildren(QtWidgets.QAbstractButton)
+            + win.findChildren(QtWidgets.QComboBox)
+            + win.findChildren(QtWidgets.QLineEdit)
+            + win.findChildren(QtWidgets.QAbstractSpinBox)
+        )
+        for ctrl in candidates:
+            try:
+                if not ctrl.isVisible():
+                    continue
+                pos = ctrl.mapTo(win, QtCore.QPoint(0, 0))
+                x, y = int(pos.x()), int(pos.y())
+                w, h = int(ctrl.width()), int(ctrl.height())
+                if w < 14 or h < 12 or x < 0 or y < 0 or x + w > win_w + 1 or y + h > win_h + 1:
+                    continue
+                w = min(w, win_w - x)
+                h = min(h, win_h - y)
+                rect = [x, y, w, h]
+                if _overlaps(rect):
+                    continue
+                cls_name = ctrl.metaObject().className()
+                label = ""
+                if hasattr(ctrl, "text") and callable(ctrl.text):
+                    label = str(ctrl.text() or "").strip()
+                elif hasattr(ctrl, "currentText") and callable(ctrl.currentText):
+                    label = str(ctrl.currentText() or "").strip()
+                elif hasattr(ctrl, "placeholderText") and callable(ctrl.placeholderText):
+                    label = str(ctrl.placeholderText() or "").strip()
+                if not label and hasattr(ctrl, "toolTip") and callable(ctrl.toolTip):
+                    label = str(ctrl.toolTip() or "").strip()
+                obj_name = str(ctrl.objectName() or "").strip()
+                kind = ("combobox" if isinstance(ctrl, QtWidgets.QComboBox) else
+                        "checkbox" if isinstance(ctrl, QtWidgets.QCheckBox) else
+                        "radio" if isinstance(ctrl, QtWidgets.QRadioButton) else
+                        "lineedit" if isinstance(ctrl, QtWidgets.QLineEdit) else
+                        "spinbox" if isinstance(ctrl, QtWidgets.QAbstractSpinBox) else
+                        "button")
+                seen_rects.append(rect)
+                found.append({
+                    "class": cls_name,
+                    "kind": kind,
+                    "object_name": obj_name,
+                    "label": label[:48],
+                    "rect": rect,
+                })
+                if len(found) >= 60:
+                    break
+            except Exception:
+                continue
+        return found
+
     def _capture_screen(self, win, screen: dict):
         key = self._screen_key(screen["screen_id"])
         path, size = self._grab(win, key)
@@ -299,8 +366,11 @@ class LiveRunner:
         logical = [int(QtWidgets.QWidget.width(win)), int(QtWidgets.QWidget.height(win))]
         geo_out = dict(geo)
         geo_out["_size"] = logical
+        discovered = self._discover_widgets(win, list(geo.values()))
+        if discovered:
+            geo_out["_discovered"] = discovered
         self.captured[key] = {"path": str(path), "size": [int(size.width()), int(size.height())],
-                              "geometry": geo}
+                              "geometry": geo, "discovered": discovered}
         (self.real / (key + ".geometry.json")).write_text(
             json.dumps(geo_out, ensure_ascii=False, indent=1), encoding="utf-8")
         screen["live_size"] = logical
@@ -330,8 +400,9 @@ class LiveRunner:
         loaded module.
         """
         seen = set()
+        skip_parts = {"slean_output", "slean_report", ".venv", "venv", "build", "dist", "vendor", "third_party"}
         for py in sorted(self.target.rglob("*.py")):
-            if "slean_output" in py.parts or ".venv" in py.parts:
+            if skip_parts.intersection(py.parts) or any(p.startswith("slean_out") for p in py.parts):
                 continue
             try:
                 if name not in py.read_text(encoding="utf-8", errors="replace"):
